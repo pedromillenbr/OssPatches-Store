@@ -380,6 +380,30 @@ export async function sendAccountCreatedEmail(input: {
  * O link de descadastro não é enfeite — sem ele, o lembrete vira spam, e
  * marcação de spam derruba a entrega dos e-mails de pedido também.
  */
+/**
+ * Textos dos três toques. Mudam de tom, não de oferta: o primeiro supõe que a
+ * pessoa foi interrompida, o segundo se oferece para ajudar na dúvida mais
+ * comum (tamanho), o terceiro é a última chamada e assume isso abertamente.
+ * Não inventamos desconto nem prazo que a loja não prometeu.
+ */
+const CART_TOUCHES = {
+  1: {
+    subject: 'Suas peças ainda estão no carrinho — OssPatches',
+    title: 'Você esqueceu algo no carrinho',
+    lead: 'Suas peças continuam guardadas. É só voltar de onde parou — em um clique o carrinho volta montado.',
+  },
+  2: {
+    subject: 'Ficou alguma dúvida sobre o tamanho? — OssPatches',
+    title: 'Seu carrinho continua aqui',
+    lead: 'Se travou no tamanho, a dúvida é quase sempre essa: meça sua faixa atual de ponta a ponta e compare com a tabela de medidas. Qualquer coisa, responda este e-mail que eu te ajudo a escolher.',
+  },
+  3: {
+    subject: 'Última chamada do seu carrinho — OssPatches',
+    title: 'Vou guardar isso aqui por último',
+    lead: 'Este é o último lembrete — não quero encher sua caixa de entrada. Seu carrinho continua montado no link abaixo, e se for para outra hora, tudo bem.',
+  },
+} as const;
+
 export async function sendAbandonedCartEmail(input: {
   email: string;
   firstName?: string | null;
@@ -387,8 +411,12 @@ export async function sendAbandonedCartEmail(input: {
   subtotal: number;
   currency: string;
   token: string;
+  /** Qual dos três lembretes é este. Sem isso, o primeiro. */
+  touch?: 1 | 2 | 3;
 }): Promise<void> {
   if (!process.env.RESEND_API_KEY) return;
+
+  const toque = CART_TOUCHES[input.touch ?? 1] ?? CART_TOUCHES[1];
 
   const greeting = input.firstName ? `, ${esc(input.firstName)}` : '';
   const backUrl = `${CONFIG.siteUrl}/recuperar?t=${encodeURIComponent(input.token)}`;
@@ -409,9 +437,9 @@ export async function sendAbandonedCartEmail(input: {
     .join('');
 
   const content = `
-    <h1 style="margin:0 0 8px;font-size:24px;color:#000">Você esqueceu algo no carrinho${greeting}</h1>
+    <h1 style="margin:0 0 8px;font-size:24px;color:#000">${toque.title}${greeting}</h1>
     <p style="margin:0 0 24px;color:#555;font-size:15px">
-      Suas peças continuam guardadas. É só voltar de onde parou — em um clique o carrinho volta montado.
+      ${toque.lead}
     </p>
 
     <table width="100%" cellpadding="0" cellspacing="0">
@@ -445,7 +473,7 @@ export async function sendAbandonedCartEmail(input: {
     from: FROM,
     replyTo: REPLY_TO,
     to: input.email,
-    subject: 'Suas peças ainda estão no carrinho — OssPatches',
+    subject: toque.subject,
     html: baseLayout(content),
   });
 }

@@ -72,7 +72,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     admin.from('orders').select('status').gte('created_at', sinceIso).limit(10_000),
     admin
       .from('abandoned_carts')
-      .select('name, email, items, subtotal, currency, created_at, emailed_at, recovered_at, unsubscribed, visitor_id')
+      .select('name, email, phone, items, subtotal, currency, created_at, emailed_at, recovered_at, unsubscribed, visitor_id, reminders_sent')
       .gte('created_at', sinceIso)
       .order('created_at', { ascending: false })
       .limit(200),
@@ -97,7 +97,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   // pode ter começado num dia e parado no outro).
   let cartRows = carts.data ?? [];
   if (carts.error) {
-    // Banco sem a coluna visitor_id ainda: busca sem ela.
+    // Banco sem as colunas novas ainda (visitor_id, phone, reminders_sent):
+    // busca o básico, que é o que sustenta o resto do painel.
     const retry = await admin
       .from('abandoned_carts')
       .select('name, email, items, subtotal, currency, created_at, emailed_at, recovered_at, unsubscribed')
@@ -105,7 +106,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       .order('created_at', { ascending: false })
       .limit(200);
     if (retry.error) console.error('[admin/funnel] carts:', retry.error.message);
-    cartRows = (retry.data ?? []).map((c) => ({ ...c, visitor_id: null }));
+    cartRows = (retry.data ?? []).map((c) => ({
+      ...c,
+      visitor_id: null,
+      phone: null,
+      reminders_sent: 0,
+    }));
   }
 
   const ids = cartRows.map((c) => c.visitor_id).filter((v): v is string => !!v);
@@ -126,6 +132,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return {
       name: c.name,
       email: c.email,
+      phone: c.phone ?? null,
+      remindersSent: Number(c.reminders_sent) || 0,
       items: items.map((i: { name?: unknown; quantity?: unknown }) => `${Number(i?.quantity) || 1}× ${String(i?.name ?? '')}`),
       subtotal: Number(c.subtotal) || 0,
       currency: c.currency,

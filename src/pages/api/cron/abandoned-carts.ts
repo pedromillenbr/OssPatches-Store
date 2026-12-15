@@ -3,18 +3,19 @@ import crypto from 'crypto';
 import {
   listCartsToRemind,
   markCartEmailed,
-  REMINDER_MIN_AGE_HOURS,
-  REMINDER_MAX_AGE_HOURS,
+  REMINDER_SCHEDULE_HOURS,
 } from '@/lib/abandonedCart';
 import { sendAbandonedCartEmail } from '@/services/email';
 
 /**
  * Varredura dos carrinhos abandonados — roda pelo Vercel Cron (ver vercel.json).
  *
- * Manda no máximo um lembrete por carrinho, para quem abandonou entre
- * REMINDER_MIN_AGE_HOURS e REMINDER_MAX_AGE_HOURS atrás. Fora dessa janela não
- * mandamos nada: cedo demais é atropelar quem ainda está comprando, tarde
- * demais é e-mail sobre um carrinho que a pessoa já esqueceu.
+ * Roda de hora em hora (ver vercel.json) e manda até três lembretes por
+ * carrinho: 1h, 24h e 72h depois do abandono. Cedo demais é atropelar quem
+ * ainda está comprando; um só, tarde, é perder a intenção.
+ *
+ * Quem comprou, quem se descadastrou e quem já passou de uma semana não
+ * recebe nada.
  *
  * A rota é pública na internet, então exige o CRON_SECRET. Sem ele configurado
  * a rota se recusa a rodar em produção — melhor não mandar e-mail nenhum do
@@ -49,11 +50,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   let failed = 0;
 
   for (const cart of carts) {
-    // Marcamos ANTES de enviar. Se o envio falhar, a pessoa fica sem lembrete
-    // — bem melhor do que a varredura de amanhã mandar o mesmo e-mail de novo.
-    // O update é condicional (só se emailed_at ainda é nulo), então duas
-    // execuções simultâneas nunca mandam o mesmo lembrete duas vezes.
-    const claimed = await markCartEmailed(cart.id);
+    const enviados = Number(cart.reminders_sent) || 0;
+
+    // Marcamos ANTES de enviar. Se o envio falhar, a pessoa fica sem aquele
+    // toque — bem melhor do que a varredura da hora seguinte mandar o mesmo
+    // e-mail de novo. O update exige que reminders_sent ainda esteja no valor
+    // que lemos, então duas execuções simultâneas nunca repetem um toque.
+    const claimed = await markCartEmailed(cart.id, enviados);
     if (!claimed) continue;
 
     try {
@@ -64,6 +67,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         subtotal: Number(cart.subtotal),
         currency: cart.currency,
         token: cart.token,
+        touch: (enviados + 1) as 1 | 2 | 3,
       });
       sent += 1;
     } catch (err) {
@@ -73,8 +77,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   console.log(
-    `[cron] carrinhos abandonados: ${carts.length} na janela ` +
-      `(${REMINDER_MIN_AGE_HOURS}h–${REMINDER_MAX_AGE_HOURS}h), ${sent} enviados, ${failed} falharam`
+    `[cron] carrinhos abandonados: ${carts.length} devidos ` +
+      `(toques em ${REMINDER_SCHEDULE_HOURS.join('h, ')}h), ${sent} enviados, ${failed} falharam`
   );
 
   return res.status(200).json({ found: carts.length, sent, failed });

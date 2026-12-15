@@ -87,11 +87,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const currency = req.body?.currency === 'USD' ? 'USD' : 'BRL';
   const subtotal = currency === 'USD' ? verified.serverSubtotalUSD : verified.serverSubtotal;
   const name = typeof req.body?.name === 'string' ? req.body.name.slice(0, 120) : undefined;
+  const phone = typeof req.body?.phone === 'string' ? req.body.phone.slice(0, 40) : undefined;
 
   const rawVisitor = String(req.body?.visitorId ?? '');
   const visitorId = /^[a-z0-9]{20,40}$/.test(rawVisitor) ? rawVisitor : undefined;
 
-  await saveAbandonedCart({ email, name, items, subtotal, currency, visitorId });
+  await saveAbandonedCart({ email, name, phone, items, subtotal, currency, visitorId });
 
   return res.status(204).end();
 }

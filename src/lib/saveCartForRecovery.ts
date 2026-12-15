@@ -21,6 +21,10 @@ export function saveCartForRecovery(customer: CustomerIdentification): void {
       body: JSON.stringify({
         email: customer.email,
         name: customer.name,
+        // O telefone vem do primeiro passo do checkout. Sem ele não dá para
+        // chamar no WhatsApp quem parou no meio — e o WhatsApp é o canal que
+        // de fato responde.
+        phone: customer.phone,
         items,
         currency: customer.countryCode === 'BR' ? 'BRL' : 'USD',
         // Liga o carrinho às etapas do funil (painel: "parou em").

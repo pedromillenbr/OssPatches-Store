@@ -16,6 +16,8 @@ interface FunnelData {
   abandoned: {
     name: string | null;
     email: string;
+    phone: string | null;
+    remindersSent: number;
     items: string[];
     subtotal: number;
     currency: string;
@@ -70,6 +72,26 @@ function formatDate(iso: string) {
     minute: '2-digit',
     timeZone: 'America/Sao_Paulo',
   });
+}
+
+/**
+ * Link de WhatsApp com a mensagem já escrita para quem parou no meio da
+ * compra. Texto curto e sem desconto: a ideia é abrir conversa e descobrir o
+ * que travou, não leiloar a peça.
+ */
+function whatsappCartLink(phone: string, name: string | null, items: string[]): string {
+  const digits = phone.replace(/\D/g, '');
+  const primeiro = (name ?? '').trim().split(/\s+/)[0] || '';
+  const saudacao = primeiro ? `Oss, ${primeiro}!` : 'Oss!';
+  const peca = items[0] ? items[0].replace(/^\d+× /, '') : 'sua peça';
+
+  const texto =
+    `${saudacao} Aqui é da OssPatches 🥋\n\n` +
+    `Vi que você estava fechando o pedido da ${peca} e não chegou a concluir. ` +
+    `Travou em alguma coisa — tamanho, frete, pagamento?\n\n` +
+    `Me diz o que foi que eu resolvo por aqui mesmo.`;
+
+  return `https://wa.me/${digits}?text=${encodeURIComponent(texto)}`;
 }
 
 export default function AdminFunnelPage() {
@@ -232,13 +254,31 @@ export default function AdminFunnelPage() {
                             <span>
                               {cart.unsubscribed
                                 ? 'Pediu para não receber e-mail'
-                                : cart.emailedAt
-                                  ? `Lembrete enviado em ${formatDate(cart.emailedAt)}`
-                                  : bought
-                                    ? 'Sem lembrete (comprou)'
-                                    : 'Lembrete ainda não enviado'}
+                                : bought
+                                  ? 'Sem lembrete (comprou)'
+                                  : cart.remindersSent > 0
+                                    ? `${cart.remindersSent} de 3 lembretes enviados` +
+                                      (cart.emailedAt ? ` · último em ${formatDate(cart.emailedAt)}` : '')
+                                    : 'Nenhum lembrete ainda'}
                             </span>
                           </div>
+
+                          {/*
+                            E-mail é o lembrete automático; WhatsApp é o que de
+                            fato responde. Disparo automático exigiria a API
+                            oficial da Meta, então aqui fica o link pronto para
+                            mandar na mão — são poucos por dia.
+                          */}
+                          {!bought && !cart.unsubscribed && cart.phone && (
+                            <a
+                              href={whatsappCartLink(cart.phone, cart.name, cart.items)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="mt-3 inline-flex items-center gap-2 rounded-lg bg-[#1faf54] px-3 py-2 text-xs font-bold text-white hover:brightness-95"
+                            >
+                              Chamar no WhatsApp
+                            </a>
+                          )}
                         </li>
                       );
                     })}
