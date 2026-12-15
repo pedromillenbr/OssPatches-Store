@@ -99,6 +99,12 @@ export default function TermosDeUsoPage() {
               Fale com a gente o quanto antes.
             </li>
             <li>
+              <strong>Faixas personalizadas não têm troca nem devolução por
+              arrependimento.</strong> Elas são bordadas à mão, exclusivamente para
+              você, e não podem ser revendidas. Defeitos de fabricação continuam
+              cobertos pela garantia.
+            </li>
+            <li>
               <strong>Equipes com regra própria.</strong> Não produzimos patches da{' '}
               {restrictedTeamsText()}. Essas equipes controlam o uso da própria marca, e
               os patches oficiais são encomendados somente pela matriz ou pelo mestre
@@ -155,8 +161,10 @@ export default function TermosDeUsoPage() {
 
         <Section n="6" title="Cancelamento, trocas e devoluções">
           <p>
-            Você tem 7 dias corridos, contados do recebimento, para desistir da
-            compra e receber tudo de volta, inclusive o frete. Os prazos e o passo a
+            Nos produtos que não são personalizados, você tem 7 dias corridos,
+            contados do recebimento, para desistir da compra e receber tudo de
+            volta, inclusive o frete. Faixas personalizadas não têm troca nem
+            devolução por arrependimento, só por defeito. Os prazos e o passo a
             passo estão na página{' '}
             <Link href="/trocas-e-devolucoes" className="link">
               Trocas e Devoluções

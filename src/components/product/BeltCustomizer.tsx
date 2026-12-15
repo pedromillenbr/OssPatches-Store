@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Link from 'next/link';
 import { Product } from '@/types';
 import { formatPrice } from '@/services/products';
 import { useCartStore } from '@/store/cartStore';
@@ -390,6 +391,18 @@ export default function BeltCustomizer({ product }: BeltCustomizerProps) {
       </div>
 
       <DynamicMessage step="customizing" />
+
+      {productType === 'custom' && (
+        <p className="text-xs text-brand-gray-600 leading-relaxed">
+          <strong className="text-brand-black">Atenção:</strong> a faixa personalizada é
+          bordada à mão só para você, por isso não tem troca nem devolução por
+          arrependimento ou tamanho errado. Confira tamanho, graus e nome antes de
+          comprar. Defeitos de fabricação continuam garantidos.{' '}
+          <Link href="/trocas-e-devolucoes" className="underline">
+            Saiba mais
+          </Link>
+        </p>
+      )}
 
       <Button size="lg" fullWidth loading={adding} onClick={handleAdd}>
         Adicionar ao carrinho
