@@ -1,0 +1,38 @@
+# Varredura de carrinho abandonado, de hora em hora.
+#
+# POR QUE AQUI E NÃO NO VERCEL: a conta é Hobby, e lá o cron só roda uma vez
+# por dia. Com uma varredura diária os três toques perdem a graça — o primeiro
+# lembrete, que deveria sair 1h depois do abandono, sairia só no dia seguinte.
+#
+# O GitHub Actions roda de graça e só chama a mesma rota que o Vercel chamaria.
+# A rota é idempotente: ela mesma decide quem está na hora de receber, então
+# chamar de hora em hora não manda e-mail repetido.
+#
+# PARA LIGAR: crie o segredo CRON_SECRET em Settings → Secrets and variables →
+# Actions, com o mesmo valor da variável CRON_SECRET no Vercel.
+#
+# Se o segredo não existir, o passo falha com 401 e nada acontece — o cron
+# diário do Vercel continua funcionando como rede de segurança.
+
+name: Lembretes de carrinho abandonado
+
+on:
+  schedule:
+    # De hora em hora. O GitHub atrasa alguns minutos em horário de pico, o
+    # que não importa aqui: a rota decide pela idade do carrinho, não pela
+    # hora da chamada.
+    - cron: '0 * * * *'
+  workflow_dispatch: # permite disparar na mão, para testar
+
+jobs:
+  varrer:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Chamar a varredura
+        run: |
+          codigo=$(curl -s -o /tmp/resposta.txt -w '%{http_code}' \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            https://www.osspatches.com/api/cron/abandoned-carts)
+          echo "HTTP $codigo"
+          cat /tmp/resposta.txt
+          test "$codigo" = "200"
