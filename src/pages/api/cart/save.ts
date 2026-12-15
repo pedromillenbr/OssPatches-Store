@@ -4,6 +4,7 @@ import { getProductBySlug } from '@/services/products';
 import { isValidEmail, normalizeEmail } from '@/lib/email';
 import { rejectIfRateLimited } from '@/lib/rateLimit';
 import { isBodyTooLarge } from '@/lib/sanitize';
+import { verifyAndCalculateSubtotal } from '@/lib/priceVerifier';
 import { handleCors } from '@/lib/cors';
 import type { CartItem } from '@/types';
 
@@ -74,13 +75,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(400).json({ error: 'E-mail inválido' });
   }
 
-  const items = normalizeItems(req.body?.items);
-  if (items.length === 0) {
+  // Nome, preço, imagem e personalização saem do catálogo do servidor (o mesmo
+  // verificador do checkout). Antes eram gravados como vieram e iam parar no
+  // e-mail enviado pelo nosso remetente a qualquer endereço informado.
+  const verified = verifyAndCalculateSubtotal(normalizeItems(req.body?.items));
+  if (!verified.ok) {
     return res.status(400).json({ error: 'Carrinho vazio' });
   }
+  const items = verified.items;
 
-  const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const currency = req.body?.currency === 'USD' ? 'USD' : 'BRL';
+  const subtotal = currency === 'USD' ? verified.serverSubtotalUSD : verified.serverSubtotal;
   const name = typeof req.body?.name === 'string' ? req.body.name.slice(0, 120) : undefined;
 
   const rawVisitor = String(req.body?.visitorId ?? '');

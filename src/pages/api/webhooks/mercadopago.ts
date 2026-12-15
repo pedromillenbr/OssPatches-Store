@@ -76,16 +76,25 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
   }
 
-  const { type, action, data } = req.body as {
-    type: string;
-    action: string;
-    data: { id: string };
+  const body = (req.body && typeof req.body === 'object' ? req.body : {}) as {
+    type?: unknown;
+    action?: unknown;
+    data?: { id?: unknown };
   };
+  const { type, action } = body;
 
   // Only handle payment events
   if (type !== 'payment') {
     return res.status(200).json({ received: true });
   }
+
+  // O id vai no caminho da URL da API do gateway (com o nosso token). Só
+  // aceitamos o formato real (numérico) — nada de "../" ou corpo ausente.
+  const paymentId = String(body.data?.id ?? '');
+  if (!/^\d{1,20}$/.test(paymentId)) {
+    return res.status(400).json({ error: 'Invalid payment id' });
+  }
+  const data = { id: paymentId };
 
   console.log(`[webhook] Payment event: action=${action} id=${data?.id}`);
 

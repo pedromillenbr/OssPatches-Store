@@ -45,6 +45,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!ALL_STATUSES.includes(status as never)) {
     return res.status(400).json({ error: 'Status inválido' });
   }
+  // O link vira `href` em "Meus pedidos" do cliente. Só https: um
+  // "javascript:..." aqui executaria código na conta de quem clicasse.
+  if (trackingCode.length > 60 || trackingUrl.length > 500) {
+    return res.status(400).json({ error: 'Rastreio muito longo' });
+  }
+  if (trackingUrl && !/^https:\/\/[^\s/]+\.[^\s]+$/i.test(trackingUrl)) {
+    return res.status(400).json({ error: 'O link de rastreio precisa começar com https://' });
+  }
 
   const admin = getSupabaseAdmin();
   if (!admin) {

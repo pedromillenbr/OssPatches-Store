@@ -31,10 +31,12 @@ export default async function handler(
     return res.status(413).json({ error: 'Requisição muito grande' });
   }
 
-  const { destination, items } = req.body;
+  const { destination, items } = req.body ?? {};
 
-  if (!destination || !Array.isArray(items) || items.length === 0) {
-    return res.status(400).json({ error: 'Missing destination or items' });
+  // Tipo errado (ex.: CEP numérico) derrubava a rota com 500 no .replace.
+  const cep = typeof destination === 'string' ? destination.replace(/\D/g, '') : '';
+  if (cep.length !== 8 || !Array.isArray(items) || items.length === 0 || items.length > 50) {
+    return res.status(400).json({ error: 'Informe um CEP válido e os itens do carrinho' });
   }
 
   const melhorEnvioToken = process.env.MELHOR_ENVIO_TOKEN;
@@ -53,7 +55,7 @@ export default async function handler(
 
   const payload = {
     from: { postal_code: CONFIG.originCEP.replace(/\D/g, '') },
-    to: { postal_code: destination.replace(/\D/g, '') },
+    to: { postal_code: cep },
     // Peso e medidas saem DAQUI, do servidor, pelo tamanho de cada faixa.
     // Antes vinham prontos do navegador: dava para pedir cotação de 10 g e a
     // loja pagar a diferença na hora de postar.

@@ -141,7 +141,7 @@ function OrderCard({
         <div className="mt-4 rounded-lg bg-brand-gray-50 p-3 text-sm">
           <span className="text-brand-gray-500">Código de rastreio: </span>
           <span className="font-mono font-semibold text-brand-black">{order.tracking_code}</span>
-          {order.tracking_url && (
+          {order.tracking_url && /^https?:\/\//i.test(order.tracking_url) && (
             <a
               href={order.tracking_url}
               target="_blank"
