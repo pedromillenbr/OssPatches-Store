@@ -14,6 +14,30 @@ import { FUNNEL_STEPS, type FunnelStep } from '@/lib/funnel';
 
 const PERIODS = [1, 7, 30, 90] as const;
 const MAX_EVENT_ROWS = 50_000;
+/** Teto do servidor do Banco de Dados por consulta: `.limit()` maior é ignorado. */
+const PAGE_SIZE = 1_000;
+
+type EventRow = { visitor_id: string; step: string };
+type Page<T> = { data: T[] | null; error: { message: string } | null };
+
+/**
+ * Lê todas as linhas em páginas de 1000. O servidor corta qualquer consulta em
+ * 1000 linhas sem avisar — foi assim que o funil travou em 899 "viu um
+ * produto" quando o período tinha 1684 eventos. Ordenar pelo id mantém as
+ * páginas sem repetir nem pular linhas.
+ */
+async function fetchAllEvents(
+  page: (from: number, to: number) => PromiseLike<Page<EventRow>>
+): Promise<Page<EventRow>> {
+  const rows: EventRow[] = [];
+  for (let from = 0; from < MAX_EVENT_ROWS; from += PAGE_SIZE) {
+    const { data, error } = await page(from, from + PAGE_SIZE - 1);
+    if (error) return { data: rows, error };
+    rows.push(...(data ?? []));
+    if (!data || data.length < PAGE_SIZE) break;
+  }
+  return { data: rows, error: null };
+}
 
 /** "YYYY-MM-DD" de N-1 dias atrás, no horário de Brasília (1 = só hoje). */
 function startDay(days: number): string {
@@ -42,7 +66,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const sinceIso = new Date(`${since}T00:00:00-03:00`).toISOString();
 
   const [events, orders, carts] = await Promise.all([
-    admin.from('checkout_events').select('visitor_id, step').gte('day', since).limit(MAX_EVENT_ROWS),
+    fetchAllEvents((from, to) =>
+      admin.from('checkout_events').select('visitor_id, step').gte('day', since).order('id').range(from, to)
+    ),
     admin.from('orders').select('status').gte('created_at', sinceIso).limit(10_000),
     admin
       .from('abandoned_carts')
@@ -85,7 +111,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const ids = cartRows.map((c) => c.visitor_id).filter((v): v is string => !!v);
   const furthest = new Map<string, number>();
   if (ids.length > 0 && !setupMissing) {
-    const { data } = await admin.from('checkout_events').select('visitor_id, step').in('visitor_id', ids).limit(5_000);
+    const { data } = await fetchAllEvents((from, to) =>
+      admin.from('checkout_events').select('visitor_id, step').in('visitor_id', ids).order('id').range(from, to)
+    );
     for (const row of data ?? []) {
       const rank = FUNNEL_STEPS.indexOf(row.step as FunnelStep);
       if (rank > (furthest.get(row.visitor_id) ?? -1)) furthest.set(row.visitor_id, rank);
