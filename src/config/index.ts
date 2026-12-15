@@ -11,6 +11,10 @@ export const CONFIG = {
   // Google Sheets
   spreadsheetId: process.env.GOOGLE_SHEETS_SPREADSHEET_ID || '',
 
+  // Frete grátis a partir deste subtotal (BRL), só para pedidos no Brasil.
+  // Vale sobre o subtotal dos produtos, antes do desconto de cupom.
+  freeShippingThreshold: 200,
+
   // Product dimensions for shipping calc (cm / kg)
   beltDimensions: { weight: 0.15, width: 25, height: 5, length: 30 },
   patchDimensions: { weight: 0.05, width: 12, height: 2, length: 12 },

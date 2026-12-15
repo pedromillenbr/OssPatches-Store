@@ -2,6 +2,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { ShippingOption, CartItem } from '@/types';
 import { CONFIG } from '@/config';
 import { parcelFor } from '@/lib/productWeight';
+import { qualifiesForFreeShipping } from '@/lib/shipping';
 import { rejectIfRateLimited } from '@/lib/rateLimit';
 import { isBodyTooLarge } from '@/lib/sanitize';
 import { handleCors } from '@/lib/cors';
@@ -89,13 +90,17 @@ export default async function handler(
       15: 'J&T Express',
     };
 
+    // Acima do limite a loja paga o frete. Zeramos aqui, no servidor, para o
+    // carrinho, o checkout e a cobrança falarem o mesmo número.
+    const isFree = qualifiesForFreeShipping(items as CartItem[]);
+
     const options: ShippingOption[] = data
       .filter((s) => !s.error && s.price !== null && ALLOWED_SERVICES.includes(s.id))
       .map((s) => ({
         id: String(s.id),
         name: COMPANY_DISPLAY[s.company?.id] ?? s.name,
         company: COMPANY_DISPLAY[s.company?.id] ?? s.company?.name ?? '',
-        price: parseFloat(s.price as string),
+        price: isFree ? 0 : parseFloat(s.price as string),
         days: `Entrega em até ${s.delivery_time} dias úteis`,
       }))
       .sort((a, b) => a.price - b.price);

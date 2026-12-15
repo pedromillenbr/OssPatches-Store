@@ -2,10 +2,12 @@
  * Barra fina no topo do site com a proposta de valor.
  * Reforça confiança e diferenciais antes do usuário rolar a página.
  */
+import { CONFIG } from '@/config';
+
 export default function AnnouncementBar() {
   const items = [
+    `Frete grátis acima de R$ ${CONFIG.freeShippingThreshold}`,
     'Produção 100% própria',
-    'Envio para todo o Brasil e mundo',
     'Padrão competição IBJJF',
   ];
 

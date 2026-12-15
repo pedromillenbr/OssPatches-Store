@@ -7,6 +7,7 @@ import Button from '@/components/ui/Button';
 import { useCartStore } from '@/store/cartStore';
 import { useCouponStore } from '@/store/couponStore';
 import { formatPrice } from '@/services/products';
+import { CONFIG } from '@/config';
 
 export default function CartPage() {
   const { items, subtotal } = useCartStore();
@@ -15,6 +16,11 @@ export default function CartPage() {
   const subTotal = subtotal();
   const discount = (subTotal * discountPercent) / 100;
   const total = subTotal - discount;
+
+  // Frete grátis conta sobre o subtotal dos produtos, antes do cupom — igual
+  // à regra do servidor em src/lib/shipping.ts.
+  const freteGratis = subTotal >= CONFIG.freeShippingThreshold;
+  const faltaParaFrete = Math.max(0, CONFIG.freeShippingThreshold - subTotal);
 
   return (
     <>
@@ -73,14 +79,49 @@ export default function CartPage() {
 
                     <div className="flex justify-between text-brand-gray-600">
                       <span>Frete</span>
-                      <span className="text-brand-gray-400 italic">
-                        Calculado no checkout
-                      </span>
+                      {freteGratis ? (
+                        <span className="font-semibold text-emerald-700">Grátis</span>
+                      ) : (
+                        <span className="text-brand-gray-400 italic">
+                          Calculado no checkout
+                        </span>
+                      )}
                     </div>
                     <div className="border-t border-brand-gray-200 pt-3 flex justify-between font-bold text-brand-black text-base">
                       <span>Total estimado</span>
                       <span>{formatPrice(total)}</span>
                     </div>
+                  </div>
+
+                  {/*
+                    Quanto falta para o frete grátis. É o empurrão para o
+                    segundo item: quem está a R$ 30 do limite costuma levar
+                    um patch junto em vez de pagar frete.
+                  */}
+                  <div className="mt-5 rounded-lg bg-brand-gray-50 px-4 py-3">
+                    {freteGratis ? (
+                      <p className="text-sm font-semibold text-emerald-700">
+                        Você ganhou frete grátis neste pedido.
+                      </p>
+                    ) : (
+                      <>
+                        <p className="text-sm text-brand-gray-700">
+                          Faltam{' '}
+                          <span className="font-bold text-brand-black">
+                            {formatPrice(faltaParaFrete)}
+                          </span>{' '}
+                          para o frete grátis.
+                        </p>
+                        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-brand-gray-200">
+                          <div
+                            className="h-full rounded-full bg-brand-black transition-all duration-300"
+                            style={{
+                              width: `${Math.min(100, (subTotal / CONFIG.freeShippingThreshold) * 100)}%`,
+                            }}
+                          />
+                        </div>
+                      </>
+                    )}
                   </div>
 
                   <div className="mt-6 mb-6">
