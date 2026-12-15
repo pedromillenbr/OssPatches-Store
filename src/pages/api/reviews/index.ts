@@ -1,6 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { getOrderFromSheet } from '@/services/googleSheets';
 import { ORDER_ID_REGEX } from '@/lib/checkoutGuards';
+import { getPaidOrderForReview } from '@/lib/reviewOrder';
 import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
 import { rejectIfRateLimited } from '@/lib/rateLimit';
 import { isBodyTooLarge } from '@/lib/sanitize';
@@ -22,7 +22,6 @@ import {
  * Nasce como 'pending': só aparece no site depois que o dono aprova.
  */
 
-const PAID = new Set(['confirmed', 'processing', 'shipped', 'delivered']);
 const COMMENT_MAX = 1000;
 
 /** Texto do cliente: tiramos caracteres de controle e espaços das pontas. */
@@ -81,25 +80,21 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   try {
-    const order = await getOrderFromSheet(ref);
-    if (!order || !PAID.has(order.status ?? '')) {
+    const order = await getPaidOrderForReview(ref);
+    if (!order) {
       return res.status(404).json({ error: 'Pedido não encontrado.' });
     }
 
     // O produto avaliado tem de estar no pedido: sem isso, qualquer pessoa com
     // um número de pedido válido avaliaria o catálogo inteiro.
-    const inOrder = (order.items ?? []).find((i) => String(i?.slug ?? '') === productSlug);
+    const inOrder = order.products.find((p) => p.slug === productSlug);
     if (!inOrder) {
       return res.status(400).json({ error: 'Esse produto não está neste pedido.' });
     }
 
     // O nome vem do pedido, não do formulário: assim ninguém assina como outra
     // pessoa, e quem avalia não precisa digitar o nome de novo.
-    const fullName = String(order.customer?.name ?? '').trim();
-    const parts = fullName.split(/\s+/).filter(Boolean);
-    const authorName = parts.length > 1
-      ? `${parts[0]} ${parts[parts.length - 1][0].toUpperCase()}.`
-      : parts[0] || 'Cliente';
+    const authorName = order.authorName;
 
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
     const photos = photoPaths.map((p) => reviewPhotoPublicUrl(supabaseUrl, p));
@@ -108,7 +103,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       {
         order_ref: ref,
         product_slug: productSlug,
-        product_name: String(inOrder.name ?? productSlug),
+        product_name: inOrder.name,
         author_name: authorName,
         rating,
         comment,
