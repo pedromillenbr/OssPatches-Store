@@ -91,9 +91,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   let orderRows = (orders.data ?? []) as { status: string; visitor_id?: string | null }[];
+  // Sem a coluna no banco não dá para separar rastreado de não rastreado —
+  // nesse caso o painel volta a contar como antes, em vez de mostrar zero.
+  let temVisitorId = true;
 
   // Banco ainda sem a coluna visitor_id nos pedidos: conta sem ela.
   if (orders.error && /visitor_id/.test(orders.error.message)) {
+    temVisitorId = false;
     const retry = await admin
       .from('orders')
       .select('status')
@@ -113,7 +117,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   // armazenamento bloqueado — existem e faturaram, mas não têm etapa anterior
   // com que se comparar. Misturar os dois fazia "Pagou" ficar maior que
   // "Clicou em pagar", o que é impossível num funil.
-  const paidTracked = pagos.filter((o) => !!o.visitor_id).length;
+  const paidTracked = temVisitorId ? pagos.filter((o) => !!o.visitor_id).length : paid;
   const paidUntracked = paid - paidTracked;
 
   // Etapa mais longe de cada visitante que abandonou (todas as datas: a pessoa

@@ -148,7 +148,7 @@ export async function listCartsToRemind(limit = 50): Promise<AbandonedCartRow[]>
   const now = Date.now();
   const oldestAllowed = new Date(now - REMINDER_GIVE_UP_HOURS * 3600_000).toISOString();
 
-  const { data, error } = await admin
+  let { data, error } = await admin
     .from('abandoned_carts')
     .select('id, email, name, phone, items, subtotal, currency, token, created_at, reminders_sent')
     .is('recovered_at', null)
@@ -157,6 +157,29 @@ export async function listCartsToRemind(limit = 50): Promise<AbandonedCartRow[]>
     .gte('created_at', oldestAllowed)
     .order('created_at', { ascending: true })
     .limit(limit * 4);
+
+  // Banco ainda sem as colunas dos três toques
+  // (supabase/abandoned_carts_3_toques.sql não rodado): volta ao lembrete
+  // único de antes. Melhor um lembrete do que nenhum enquanto a migração não
+  // roda.
+  if (error && /phone|reminders_sent/.test(error.message)) {
+    const antigo = await admin
+      .from('abandoned_carts')
+      .select('id, email, name, items, subtotal, currency, token, created_at')
+      .is('emailed_at', null)
+      .is('recovered_at', null)
+      .eq('unsubscribed', false)
+      .gte('created_at', oldestAllowed)
+      .order('created_at', { ascending: true })
+      .limit(limit * 4);
+
+    error = antigo.error;
+    data = (antigo.data ?? []).map((c) => ({
+      ...c,
+      phone: null,
+      reminders_sent: 0,
+    })) as typeof data;
+  }
 
   if (error) {
     console.error('[abandonedCart] list:', error.message);
@@ -192,7 +215,7 @@ export async function markCartEmailed(id: string, remindersSent: number): Promis
   // A condição `eq('reminders_sent', remindersSent)` é o que impede duas
   // execuções simultâneas de mandarem o mesmo toque duas vezes: a segunda não
   // encontra mais a linha no estado que esperava.
-  const { data, error } = await admin
+  let { data, error } = await admin
     .from('abandoned_carts')
     .update({
       reminders_sent: remindersSent + 1,
@@ -202,6 +225,19 @@ export async function markCartEmailed(id: string, remindersSent: number): Promis
     .eq('id', id)
     .eq('reminders_sent', remindersSent)
     .select('id');
+
+  // Sem as colunas novas: marca como o código antigo marcava, e o carrinho
+  // recebe um lembrete só.
+  if (error && /reminders_sent|last_reminder_at/.test(error.message)) {
+    const antigo = await admin
+      .from('abandoned_carts')
+      .update({ emailed_at: agora })
+      .eq('id', id)
+      .is('emailed_at', null)
+      .select('id');
+    error = antigo.error;
+    data = antigo.data;
+  }
 
   if (error) {
     console.error('[abandonedCart] emailed:', error.message);
