@@ -4,7 +4,12 @@ import { CONFIG } from '@/config';
 import { COMPANY } from '@/config/company';
 import type { NewAccount } from '@/lib/autoAccount';
 
-const resend = new Resend(process.env.RESEND_API_KEY);
+// Criado só na hora de enviar. `new Resend()` sem chave lança — no topo do
+// arquivo isso derrubava com 500 toda rota que importa este módulo (checkout,
+// webhook, cron, admin), mesmo as que nem iam mandar e-mail.
+let client: Resend | null = null;
+const resend = () => (client ??= new Resend(process.env.RESEND_API_KEY));
+type SendPayload = Parameters<Resend['emails']['send']>[0];
 // Remetente da loja. Enquanto o domínio não estiver verificado na Resend, o
 // padrão `onboarding@resend.dev` só entrega para o dono da conta — em produção
 // defina RESEND_FROM_EMAIL como: OssPatches <pedidos@osspatches.com>
@@ -19,8 +24,8 @@ const REPLY_TO = process.env.RESEND_REPLY_TO || 'osspatches@gmail.com';
  * olhar o `error`, um e-mail recusado (remetente não verificado, endereço
  * inválido) sumia em silêncio e o cliente ficava sem confirmação.
  */
-async function deliver(label: string, payload: Parameters<typeof resend.emails.send>[0]) {
-  const { data, error } = await resend.emails.send(payload);
+async function deliver(label: string, payload: SendPayload) {
+  const { data, error } = await resend().emails.send(payload);
   if (error) {
     console.error(`[email] ${label} falhou:`, error.message);
     return;
@@ -93,6 +98,27 @@ function kitDetail(c: Record<string, unknown>): string {
   return (c.items as Record<string, unknown>[])
     .map((p, index) => `Patch ${index + 1}: ${esc(p.size)} · ${esc(p.format)} · ${esc(p.dimensions)}`)
     .join(' | ');
+}
+
+/**
+ * Faixa com nome bordado não tem troca por arrependimento (ver
+ * /trocas-e-devolucoes). O único momento de corrigir um erro de digitação é
+ * antes da produção — por isso o aviso vai logo na confirmação.
+ */
+function customNameNotice(order: Order): string {
+  const hasName = order.items.some(
+    (item) => (item.customization as unknown as Record<string, unknown> | undefined)?.embroideredName
+  );
+  if (!hasName) return '';
+  return `
+    <div style="margin-top:20px;padding:16px 20px;background:#fef2f2;border:1px solid #fecaca;border-radius:4px">
+      <p style="margin:0;font-size:14px;color:#991b1b;line-height:1.6">
+        <strong>Confira o nome bordado acima.</strong> Se tiver algum erro, responda este
+        e-mail agora: enquanto a produção não começou, ainda dá para corrigir. Depois de
+        bordada, a faixa personalizada não tem troca nem devolução por arrependimento
+        (defeitos de fabricação continuam garantidos).
+      </p>
+    </div>`;
 }
 
 function itemsTable(order: Order): string {
@@ -215,6 +241,8 @@ export async function sendOrderConfirmationEmail(
       </tr>
     </table>
 
+    ${customNameNotice(order)}
+
     <div style="margin-top:28px;padding:20px;background:#f9f9f9;border:1px solid #eee">
       <p style="margin:0 0 12px;font-size:14px;font-weight:700;color:#000">Entrega</p>
       <p style="margin:0;font-size:14px;color:#555;line-height:1.6">
@@ -249,10 +277,14 @@ export async function sendPaymentConfirmedEmail(
 ): Promise<void> {
   if (!process.env.RESEND_API_KEY) return;
 
+  // O mesmo e-mail sai para Pix e para cartão que ficou em análise e foi
+  // aprovado depois pelo webhook — não dá para afirmar que foi Pix.
+  const paidWith = order.payment?.method === 'pix' ? 'Seu Pix foi recebido' : 'Seu pagamento foi aprovado';
+
   const content = `
     <h1 style="margin:0 0 8px;font-size:24px;color:#16a34a">Pagamento confirmado!</h1>
     <p style="margin:0 0 24px;color:#555;font-size:15px">
-      Seu Pix foi recebido com sucesso. Agora é com a gente — já estamos preparando seu pedido.
+      ${paidWith} com sucesso. Agora é com a gente — já estamos preparando seu pedido.
     </p>
 
     <div style="background:#f0fdf4;border-left:4px solid #16a34a;padding:16px 20px;margin-bottom:28px">
@@ -272,12 +304,15 @@ export async function sendPaymentConfirmedEmail(
       </tr>
     </table>
 
+    ${customNameNotice(order)}
+
     <div style="margin-top:28px;padding:20px;background:#f9f9f9;border:1px solid #eee">
       <p style="margin:0 0 8px;font-size:14px;font-weight:700;color:#000">Próximos passos</p>
       <p style="margin:0;font-size:14px;color:#555;line-height:1.8">
         1. Seu pedido entra em produção<br>
-        2. Prazo de envio: até 3 dias úteis<br>
-        3. Você receberá o código de rastreio por e-mail
+        2. Produção e postagem: até 7 dias úteis<br>
+        3. Assim que postarmos, enviamos o código de rastreio pelo WhatsApp — ele também aparece em
+        <a href="${CONFIG.siteUrl}/rastrear" style="color:#000">Rastrear pedido</a>, no site
       </p>
     </div>
 
@@ -328,7 +363,7 @@ export async function sendAccountCreatedEmail(input: {
 
   // A Resend devolve o erro em vez de lançar. Sem registrar, a conta seria
   // criada e o cliente nunca saberia — e nós também não.
-  const { error } = await resend.emails.send({
+  const { error } = await resend().emails.send({
     from: FROM,
     replyTo: REPLY_TO,
     to: input.email,
