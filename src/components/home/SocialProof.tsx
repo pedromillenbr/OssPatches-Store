@@ -3,9 +3,10 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import reviews from '@/data/reviews.json';
 import Image from 'next/image';
 import StarRating from '@/components/ui/StarRating';
+import { supabase } from '@/lib/supabase';
 
 interface Review {
-  id: number;
+  id: number | string;
   name: string;
   title: string;
   rating: number;
@@ -15,6 +16,10 @@ interface Review {
   // Ponto do rosto na foto (em %) e quanto aproximar dentro da bolinha
   photoFocus?: { x: number; y: number; zoom: number };
   hidden?: boolean;
+  /** Avaliação de compra conferida pelo número do pedido. */
+  verified?: boolean;
+  /** Foto da peça que o cliente mandou (não é foto de rosto). */
+  productPhoto?: string;
 }
 
 const AVATAR_PX = 44;
@@ -42,16 +47,66 @@ function ReviewAvatar({ src, name, focus }: { src: string; name: string; focus?:
 }
 
 // Reviews marcadas "hidden" (ou sem texto) ficam fora do carrossel
-const ALL_REVIEWS = (reviews.reviews as Review[]).filter((r) => !r.hidden && r.text.trim());
-const TOTAL = ALL_REVIEWS.length;
+const DEPOIMENTOS = (reviews.reviews as Review[]).filter((r) => !r.hidden && r.text.trim());
 const AUTO_INTERVAL = 3500;
 
+/**
+ * Ordem do carrossel: primeiro quem comprou e mandou foto da peça, depois as
+ * demais avaliações de compra conferida, e por fim os depoimentos cadastrados
+ * à mão. Foto de peça de verdade é o que mais convence quem nunca comprou da
+ * marca — então ela abre a fila.
+ */
+function ordenar(verificadas: Review[], depoimentos: Review[]): Review[] {
+  const comFoto = verificadas.filter((r) => r.productPhoto);
+  const semFoto = verificadas.filter((r) => !r.productPhoto);
+  return [...comFoto, ...semFoto, ...depoimentos];
+}
+
 export default function SocialProof() {
+  const [verificadas, setVerificadas] = useState<Review[]>([]);
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const touchStartX = useRef<number | null>(null);
+
+  // Avaliações aprovadas no painel (RLS deixa o público ver só essas).
+  // Entram junto com os depoimentos do arquivo, nunca no lugar deles.
+  useEffect(() => {
+    supabase
+      .from('reviews')
+      .select('id, author_name, product_name, rating, comment, photos, created_at')
+      .eq('status', 'approved')
+      .order('created_at', { ascending: false })
+      .limit(20)
+      .then(({ data }) => {
+        if (!data) return;
+        const mapeadas = (data as {
+          id: string;
+          author_name: string | null;
+          product_name: string | null;
+          rating: number;
+          comment: string | null;
+          photos: string[] | null;
+          created_at: string;
+        }[])
+          .filter((r) => (r.comment ?? '').trim())
+          .map<Review>((r) => ({
+            id: `db-${r.id}`,
+            name: r.author_name || 'Cliente',
+            title: r.product_name || 'Compra verificada',
+            rating: r.rating,
+            text: (r.comment ?? '').trim(),
+            date: r.created_at,
+            verified: true,
+            productPhoto: r.photos?.[0],
+          }));
+        setVerificadas(mapeadas);
+      });
+  }, []);
+
+  const ALL_REVIEWS = ordenar(verificadas, DEPOIMENTOS);
+  const TOTAL = ALL_REVIEWS.length;
 
   /*
    * O carrossel 3D joga os cards vizinhos 280px e 480px para os lados. Numa
@@ -138,10 +193,20 @@ export default function SocialProof() {
             <p className="text-xs sm:text-sm leading-snug text-brand-gray-600">JiuJiteiros felizes</p>
           </div>
           <div className="text-center">
+            {/*
+              O número e o rótulo seguem o que existe de verdade: enquanto não
+              há avaliação de compra conferida, são depoimentos; quando passa a
+              haver, vira "avaliações verificadas" — e aí o rótulo é verdade.
+            */}
             <div className="text-xl sm:text-5xl font-black text-brand-black mb-1 sm:mb-2 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2">
-              5 <StarRating rating={5} />
+              {verificadas.length > 0 ? verificadas.length : DEPOIMENTOS.length}{' '}
+              <StarRating rating={5} />
             </div>
-            <p className="text-xs sm:text-sm leading-snug text-brand-gray-600">Depoimentos de clientes</p>
+            <p className="text-xs sm:text-sm leading-snug text-brand-gray-600">
+              {verificadas.length > 0
+                ? `Avaliaç${verificadas.length === 1 ? 'ão' : 'ões'} verificad${verificadas.length === 1 ? 'a' : 'as'}`
+                : 'Depoimentos de clientes'}
+            </p>
           </div>
           <div className="text-center">
             <p className="text-xl sm:text-5xl font-black text-brand-black mb-1 sm:mb-2">Alto Padrão</p>
@@ -190,9 +255,15 @@ export default function SocialProof() {
                 >
                   <div className="flex items-start justify-between gap-3 mb-3">
                     <div className="flex items-center gap-3 min-w-0">
-                      {review.photo && (
+                      {review.photo ? (
                         <ReviewAvatar src={review.photo} name={review.name} focus={review.photoFocus} />
-                      )}
+                      ) : review.verified ? (
+                        // Quem avalia pelo link não manda foto de rosto — a
+                        // foto que ele manda é da peça, e ela aparece abaixo.
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-black text-sm font-bold text-white ring-2 ring-white">
+                          {review.name.trim().charAt(0).toUpperCase()}
+                        </div>
+                      ) : null}
                       <div className="min-w-0">
                         <p className="font-bold text-sm text-brand-black truncate">{review.name}</p>
                         <p className="text-xs text-brand-gray-500 mt-0.5">{review.title}</p>
@@ -200,7 +271,24 @@ export default function SocialProof() {
                     </div>
                     <StarRating rating={review.rating} />
                   </div>
+
+                  {review.verified && (
+                    <span className="mb-2 inline-block rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                      Compra verificada
+                    </span>
+                  )}
+
                   <p className="text-sm text-brand-gray-700 leading-relaxed line-clamp-4">{review.text}</p>
+
+                  {review.productPhoto && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={review.productPhoto}
+                      alt={`Foto enviada por ${review.name}`}
+                      loading="lazy"
+                      className="mt-3 h-24 w-full rounded-lg border border-brand-gray-200 object-cover"
+                    />
+                  )}
                 </div>
               </div>
             ))}
