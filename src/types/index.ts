@@ -23,6 +23,9 @@ export interface Product {
   colorHexSecondary?: string;
   basePrice: number;
   customPrice: number;
+  /** Preço internacional fixo (USD). Não é câmbio do preço em real. */
+  basePriceUSD?: number;
+  customPriceUSD?: number;
   description: string;
   features: string[];
   sizes: BeltSize[] | KidsBeltSize[];
@@ -45,6 +48,9 @@ export interface PatchProduct {
   category: 'patch';
   basePrice: number;
   customPrice: number;
+  /** Preço internacional fixo (USD). Não é câmbio do preço em real. */
+  basePriceUSD?: number;
+  customPriceUSD?: number;
   description: string;
   features: string[];
   sizes: PatchSize[];

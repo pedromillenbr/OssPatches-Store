@@ -117,10 +117,12 @@ export default function ShippingStep() {
                 </div>
               </div>
               <div className="text-right">
-                {isInternational || option.price === 0 ? (
+                {isInternational ? (
                   <span className="text-sm font-medium text-brand-gray-500 italic">
                     A calcular
                   </span>
+                ) : option.price === 0 ? (
+                  <span className="font-bold text-emerald-700">Grátis</span>
                 ) : (
                   <span className="font-bold text-brand-black">
                     {formatPrice(option.price)}

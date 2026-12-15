@@ -141,7 +141,7 @@ export default function SocialProof() {
             <div className="text-xl sm:text-5xl font-black text-brand-black mb-1 sm:mb-2 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2">
               5 <StarRating rating={5} />
             </div>
-            <p className="text-xs sm:text-sm leading-snug text-brand-gray-600">Avaliações verificadas</p>
+            <p className="text-xs sm:text-sm leading-snug text-brand-gray-600">Depoimentos de clientes</p>
           </div>
           <div className="text-center">
             <p className="text-xl sm:text-5xl font-black text-brand-black mb-1 sm:mb-2">Alto Padrão</p>

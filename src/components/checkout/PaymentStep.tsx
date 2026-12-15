@@ -6,8 +6,8 @@ import { useCheckoutStore } from '@/store/checkoutStore';
 import { useCartStore } from '@/store/cartStore';
 import { useCouponStore } from '@/store/couponStore';
 import { formatPrice } from '@/services/products';
+import { cartSubtotalUSD, itemUnitPriceUSD } from '@/lib/usdPricing';
 import { trackCheckoutStep, trackSelectPayment, trackPurchase } from '@/lib/analytics';
-import { CONFIG } from '@/config';
 import Button from '@/components/ui/Button';
 import CouponInput from '@/components/cart/CouponInput';
 import DynamicMessage from '@/components/ui/DynamicMessage';
@@ -265,15 +265,29 @@ interface PayPalSectionProps {
 function PayPalSection({ items, shippingCost, couponCode, discountPercent, totalBRL, subTotalBRL, onSuccess }: PayPalSectionProps) {
   const clientId = process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID || '';
   const { customer, address, selectedShipping } = useCheckoutStore();
-  const totalUSD = Math.round(totalBRL * CONFIG.brlToUsd * 100) / 100;
+  // O PayPal cobra o preço internacional do catálogo, não o preço em real
+  // convertido. Exibimos exatamente o que será cobrado.
+  const subtotalUSD = cartSubtotalUSD(items);
+  const totalUSD =
+    subtotalUSD === null
+      ? null
+      : Math.round(subtotalUSD * (1 - discountPercent / 100) * 100) / 100;
 
   return (
     <div className="space-y-3">
       <div className="bg-blue-50 border border-blue-200 px-4 py-3 rounded text-sm">
         <p className="text-blue-800 font-medium">Pagamento em dólares (USD)</p>
-        <p className="text-blue-700 text-xs mt-0.5">
-          O valor cobrado será <strong>US$ {totalUSD.toFixed(2)}</strong> (equivalente a R$ {totalBRL.toFixed(2)} na taxa atual).
-        </p>
+        {totalUSD === null ? (
+          <p className="text-blue-700 text-xs mt-0.5">
+            Um dos itens do carrinho não tem preço internacional. Fale com a gente pelo WhatsApp
+            que resolvemos o seu pedido.
+          </p>
+        ) : (
+          <p className="text-blue-700 text-xs mt-0.5">
+            O valor cobrado será <strong>US$ {totalUSD.toFixed(2)}</strong>. O frete internacional
+            é calculado depois da compra e enviado por e-mail.
+          </p>
+        )}
       </div>
 
       <p className="text-xs text-brand-gray-500 text-center">
@@ -312,14 +326,22 @@ function PayPalSection({ items, shippingCost, couponCode, discountPercent, total
                 discountPercent,
                 discountAmount: Math.round(subTotalBRL * discountPercent) / 100,
               }, { headers: await authHeader() });
+              // Medição em dólar sai do catálogo, igual à cobrança. O frete
+              // internacional é cobrado à parte, então não entra aqui.
               trackPurchase({
                 id: ossOrderId!,
-                total: totalUSD,
-                subtotal: Math.round(subTotalBRL * CONFIG.brlToUsd * 100) / 100,
-                shippingCost: Math.round(shippingCost * CONFIG.brlToUsd * 100) / 100,
+                total: totalUSD ?? 0,
+                subtotal: subtotalUSD ?? 0,
+                shippingCost: 0,
                 currency: 'USD',
                 couponCode: couponCode || undefined,
-                items: items.map((i) => ({ productId: i.productId, name: i.name, category: i.category, price: Math.round(i.price * CONFIG.brlToUsd * 100) / 100, quantity: i.quantity })),
+                items: items.map((i) => ({
+                  productId: i.productId,
+                  name: i.name,
+                  category: i.category,
+                  price: itemUnitPriceUSD(i),
+                  quantity: i.quantity,
+                })),
               });
               onSuccess(ossOrderId!);
             } catch {
@@ -347,6 +369,13 @@ export default function PaymentStep() {
   const { appliedCoupon, discountPercent } = useCouponStore();
 
   const isBrazil = customer?.countryCode === 'BR';
+  // Pedido internacional é cobrado pelo preço USD do catálogo, não pelo preço
+  // em real convertido — o resumo mostra o valor que o PayPal vai cobrar.
+  const subtotalUSDResumo = cartSubtotalUSD(items);
+  const resumoUSD =
+    subtotalUSDResumo === null
+      ? null
+      : Math.round(subtotalUSDResumo * (1 - discountPercent / 100) * 100) / 100;
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>(isBrazil ? 'pix' : 'paypal');
   const [cardLoading, setCardLoading] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -595,9 +624,9 @@ export default function PaymentStep() {
           <span>Total</span>
           <span className="text-lg">{formatPrice(total)}</span>
         </div>
-        {!isBrazil && (
+        {!isBrazil && resumoUSD !== null && (
           <p className="text-xs text-brand-gray-400 text-right">
-            ≈ US$ {(total * CONFIG.brlToUsd).toFixed(2)} USD
+            Cobrado em US$ {resumoUSD.toFixed(2)} (produtos; frete à parte)
           </p>
         )}
       </div>

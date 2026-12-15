@@ -61,13 +61,24 @@ const ProductCard = memo(function ProductCard({ product }: ProductCardProps) {
                 {product.shortName}
               </h3>
             </div>
+            {/*
+              O preço que leva o pedido é o personalizado — é ele que fica em
+              destaque. Antes o card abria com o preço padrão e a pessoa chegava
+              na página do produto ancorada num valor 2,6x menor.
+            */}
             <div className="sm:text-right sm:shrink-0">
-              <p className="font-bold text-brand-black text-base sm:text-sm">
-                {formatPrice(product.basePrice)}
-              </p>
-              {product.customPrice > product.basePrice && (
-                <p className="text-xs text-brand-gray-400">
-                  Custom: {formatPrice(product.customPrice)}
+              {product.customPrice > product.basePrice ? (
+                <>
+                  <p className="font-bold text-brand-black text-base sm:text-sm">
+                    Personalizada {formatPrice(product.customPrice)}
+                  </p>
+                  <p className="text-xs text-brand-gray-400">
+                    ou padrão por {formatPrice(product.basePrice)}
+                  </p>
+                </>
+              ) : (
+                <p className="font-bold text-brand-black text-base sm:text-sm">
+                  {formatPrice(product.basePrice)}
                 </p>
               )}
             </div>
@@ -104,7 +115,9 @@ const ProductCard = memo(function ProductCard({ product }: ProductCardProps) {
           {/* CTA */}
           <div className="mt-3 sm:mt-4 flex items-center justify-between gap-2">
             <span className="hidden sm:inline text-xs text-brand-gray-400">
-              Personalização disponível
+              {product.customPrice > product.basePrice
+                ? 'Nome bordado, fonte e cor à sua escolha'
+                : 'Personalização disponível'}
             </span>
             <span className="text-xs font-semibold text-brand-black group-hover:underline">
               Ver produto →

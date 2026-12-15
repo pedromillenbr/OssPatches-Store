@@ -1,5 +1,6 @@
 import { CONFIG } from '@/config';
 import { parcelFor } from '@/lib/productWeight';
+import { verifyAndCalculateSubtotal } from '@/lib/priceVerifier';
 import type { CartItem } from '@/types';
 
 /**
@@ -20,6 +21,22 @@ interface MelhorEnvioService {
 }
 
 const ALLOWED_SERVICES = [31, 33, 34];
+
+/**
+ * Frete grátis a partir de CONFIG.freeShippingThreshold.
+ *
+ * A conta é feita AQUI, no servidor, a partir do catálogo — nunca do subtotal
+ * que o navegador manda. Senão bastaria dizer "meu carrinho vale R$ 500" para
+ * ganhar frete de graça.
+ *
+ * Vale sobre o subtotal dos produtos, antes do cupom: quem usa desconto não
+ * perde o frete grátis por causa dele.
+ */
+export function qualifiesForFreeShipping(items: CartItem[]): boolean {
+  const price = verifyAndCalculateSubtotal(items);
+  if (!price.ok) return false;
+  return price.serverSubtotal >= CONFIG.freeShippingThreshold;
+}
 
 /**
  * Retorna a lista de preços de frete reais (em BRL) para o CEP e itens dados,
@@ -105,6 +122,12 @@ export async function validateShippingCost(
 ): Promise<ShippingValidationResult> {
   const clientValue = Number(clientShippingCost);
   const safeClientValue = Number.isFinite(clientValue) && clientValue >= 0 ? clientValue : 0;
+
+  // Pedido acima do limite: o frete é nosso, qualquer que seja o valor que o
+  // cliente tenha mandado.
+  if (qualifiesForFreeShipping(items)) {
+    return { shippingCost: 0, trusted: true };
+  }
 
   const prices = await getServerShippingPrices(destinationCep, items);
 
