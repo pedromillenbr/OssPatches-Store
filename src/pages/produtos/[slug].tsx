@@ -14,6 +14,7 @@ import ProductFAQ from '@/components/product/ProductFAQ';
 import ProductReviews from '@/components/product/ProductReviews';
 import RelatedProducts from '@/components/product/RelatedProducts';
 import MobileBuyBar from '@/components/product/MobileBuyBar';
+import ShippingEstimate from '@/components/product/ShippingEstimate';
 import { CONFIG } from '@/config';
 import { trackViewProduct } from '@/lib/analytics';
 import Link from 'next/link';
@@ -195,6 +196,13 @@ export default function ProductPage({ product, allProducts }: ProductPageProps) 
                 {belt && <BeltCustomizer product={belt} />}
                 {patch && <PatchCustomizer product={patch} onFormatChange={setPatchImageIndex} />}
               </div>
+
+              {/*
+                Frete antes do checkout: era na tela de frete, já com o
+                formulário todo preenchido, que quase metade das pessoas
+                desistia.
+              */}
+              <ShippingEstimate product={product} />
             </div>
           </div>
 

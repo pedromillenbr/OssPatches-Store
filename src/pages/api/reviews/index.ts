@@ -99,23 +99,42 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
     const photos = photoPaths.map((p) => reviewPhotoPublicUrl(supabaseUrl, p));
 
-    const { error } = await admin.from('reviews').upsert(
-      {
-        order_ref: ref,
-        product_slug: productSlug,
-        product_name: inOrder.name,
-        author_name: authorName,
-        rating,
-        comment,
-        photos,
-        status: 'pending',
-      },
-      { onConflict: 'order_ref,product_slug' }
-    );
+    const row = {
+      order_ref: ref,
+      product_slug: productSlug,
+      product_name: inOrder.name,
+      author_name: authorName,
+      rating,
+      comment,
+      photos,
+      status: 'pending',
+    };
+
+    // Procuramos antes de gravar em vez de usar upsert com onConflict: o
+    // onConflict precisa de uma restrição única que o PostgREST reconheça, e
+    // um índice único nem sempre serve. Aqui funciona de qualquer jeito, e o
+    // link do WhatsApp pode ser clicado quantas vezes for.
+    const { data: existing, error: findError } = await admin
+      .from('reviews')
+      .select('id')
+      .eq('order_ref', ref)
+      .eq('product_slug', productSlug)
+      .maybeSingle();
+
+    if (findError) {
+      console.error('[reviews] busca:', findError.message);
+      return res.status(500).json({ error: 'Não foi possível enviar sua avaliação agora.' });
+    }
+
+    const { error } = existing
+      ? await admin.from('reviews').update(row).eq('id', (existing as { id: string }).id)
+      : await admin.from('reviews').insert(row);
 
     if (error) {
-      console.error('[reviews] insert:', error.message);
-      return res.status(500).json({ error: 'Não foi possível enviar sua avaliação agora.' });
+      console.error('[reviews] gravação:', error.message);
+      return res
+        .status(500)
+        .json({ error: 'Não foi possível enviar sua avaliação agora.', detalhe: error.message });
     }
 
     return res.status(200).json({ ok: true });
