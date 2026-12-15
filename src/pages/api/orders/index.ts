@@ -182,7 +182,12 @@ export default async function handler(
   // acontecia na tela de sucesso, no navegador — e no Pix o cliente paga no app
   // do banco e quase nunca volta para a aba, então o pedido nunca aparecia.
   const sessionUser = await getSessionUser(req);
-  await mirrorOrderToDb(order, sessionUser?.id ?? null);
+
+  // Código anônimo do visitante, só para o funil. Formato fechado: qualquer
+  // outra coisa é descartada em vez de ir para o banco.
+  const rawVisitor = String(req.body?.visitorId ?? '');
+  const visitorId = /^[a-z0-9]{20,40}$/.test(rawVisitor) ? rawVisitor : null;
+  await mirrorOrderToDb(order, sessionUser?.id ?? null, visitorId);
 
   // Comprou: fecha o carrinho abandonado para não receber o lembrete depois.
   await markCartRecovered(order.customer.email);

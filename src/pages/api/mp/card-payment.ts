@@ -196,7 +196,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   // Espelha o pedido na conta do cliente aqui no servidor — não dependemos
   // mais do navegador chegar (e ficar) na tela de sucesso.
   const sessionUser = await getSessionUser(req);
-  await mirrorOrderToDb(order, sessionUser?.id ?? null);
+
+  // Código anônimo do visitante, só para o funil. Formato fechado: qualquer
+  // outra coisa é descartada em vez de ir para o banco.
+  const rawVisitor = String(req.body?.visitorId ?? '');
+  const visitorId = /^[a-z0-9]{20,40}$/.test(rawVisitor) ? rawVisitor : null;
+  await mirrorOrderToDb(order, sessionUser?.id ?? null, visitorId);
   const account = mpStatus === 'approved' ? await markOrderPaidInDb(orderId) : null;
   // Comprou: fecha o carrinho abandonado para não receber o lembrete depois.
   await markCartRecovered(order.customer.email);

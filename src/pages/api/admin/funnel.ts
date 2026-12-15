@@ -69,7 +69,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     fetchAllEvents((from, to) =>
       admin.from('checkout_events').select('visitor_id, step').gte('day', since).order('id').range(from, to)
     ),
-    admin.from('orders').select('status').gte('created_at', sinceIso).limit(10_000),
+    admin.from('orders').select('status, visitor_id').gte('created_at', sinceIso).limit(10_000),
     admin
       .from('abandoned_carts')
       .select('name, email, phone, items, subtotal, currency, created_at, emailed_at, recovered_at, unsubscribed, visitor_id, reminders_sent')
@@ -90,8 +90,31 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     visitors[row.step as FunnelStep]?.add(row.visitor_id);
   }
 
-  const orderRows = orders.data ?? [];
-  const paid = orderRows.filter((o) => o.status !== 'pending').length;
+  let orderRows = (orders.data ?? []) as { status: string; visitor_id?: string | null }[];
+
+  // Banco ainda sem a coluna visitor_id nos pedidos: conta sem ela.
+  if (orders.error && /visitor_id/.test(orders.error.message)) {
+    const retry = await admin
+      .from('orders')
+      .select('status')
+      .gte('created_at', sinceIso)
+      .limit(10_000);
+    orderRows = ((retry.data ?? []) as { status: string }[]).map((o) => ({
+      ...o,
+      visitor_id: null,
+    }));
+  }
+
+  const pagos = orderRows.filter((o) => o.status !== 'pending');
+  const paid = pagos.length;
+
+  // "Pagou" na régua do funil: só os pedidos que vieram de uma visita medida.
+  // Os outros — importados da planilha, feitos na mão, ou de navegador com
+  // armazenamento bloqueado — existem e faturaram, mas não têm etapa anterior
+  // com que se comparar. Misturar os dois fazia "Pagou" ficar maior que
+  // "Clicou em pagar", o que é impossível num funil.
+  const paidTracked = pagos.filter((o) => !!o.visitor_id).length;
+  const paidUntracked = paid - paidTracked;
 
   // Etapa mais longe de cada visitante que abandonou (todas as datas: a pessoa
   // pode ter começado num dia e parado no outro).
@@ -151,7 +174,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     since,
     setupMissing,
     steps: FUNNEL_STEPS.map((s) => ({ step: s, visitors: visitors[s].size })),
-    orders: { total: orderRows.length, paid, unpaid: orderRows.length - paid },
+    orders: {
+      total: orderRows.length,
+      paid,
+      unpaid: orderRows.length - paid,
+      paidTracked,
+      paidUntracked,
+    },
     abandoned,
   });
 }

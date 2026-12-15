@@ -12,7 +12,13 @@ interface FunnelData {
   since: string;
   setupMissing: boolean;
   steps: { step: FunnelStep; visitors: number }[];
-  orders: { total: number; paid: number; unpaid: number };
+  orders: {
+    total: number;
+    paid: number;
+    unpaid: number;
+    paidTracked: number;
+    paidUntracked: number;
+  };
   abandoned: {
     name: string | null;
     email: string;
@@ -126,7 +132,9 @@ export default function AdminFunnelPage() {
   const rows = data
     ? [
         ...data.steps.map((s) => ({ key: s.step as FunnelStep | 'pago', count: s.visitors })),
-        { key: 'pago' as const, count: data.orders.paid },
+        // Na régua do funil entram só os pedidos que vieram de uma visita
+        // medida. Os demais aparecem na nota abaixo do gráfico.
+        { key: 'pago' as const, count: data.orders.paidTracked },
       ]
     : [];
   const top = Math.max(1, ...rows.map((r) => r.count));
@@ -214,6 +222,12 @@ export default function AdminFunnelPage() {
                 </ol>
                 <p className="mt-3 text-xs text-brand-gray-500">
                   Cada pessoa conta uma vez por etapa no período. “Pagou” vem dos pedidos pagos no Banco de Dados.
+                  {data.orders.paidUntracked > 0 &&
+                    ` ${data.orders.paidUntracked} ${
+                      data.orders.paidUntracked === 1
+                        ? 'pedido pago não entrou nesta conta'
+                        : 'pedidos pagos não entraram nesta conta'
+                    } por não ter vindo de uma visita medida (importado da planilha, feito na mão, ou navegador que bloqueia armazenamento).`}
                   {data.orders.unpaid > 0 &&
                     ` Além disso, ${data.orders.unpaid} ${data.orders.unpaid === 1 ? 'pedido foi criado' : 'pedidos foram criados'} e ainda não ${data.orders.unpaid === 1 ? 'foi pago' : 'foram pagos'} (ex.: Pix gerado e não pago).`}
                 </p>

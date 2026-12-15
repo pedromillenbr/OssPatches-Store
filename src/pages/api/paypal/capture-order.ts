@@ -115,7 +115,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     // para o pagamento divergente logo abaixo: o dinheiro entrou, então o
     // pedido precisa existir para o cliente — só não entra como confirmado.
     const sessionUser = await getSessionUser(req);
-    await mirrorOrderToDb(order, sessionUser?.id ?? null);
+
+  // Código anônimo do visitante, só para o funil. Formato fechado: qualquer
+  // outra coisa é descartada em vez de ir para o banco.
+  const rawVisitor = String(req.body?.visitorId ?? '');
+  const visitorId = /^[a-z0-9]{20,40}$/.test(rawVisitor) ? rawVisitor : null;
+    await mirrorOrderToDb(order, sessionUser?.id ?? null, visitorId);
     const account = suspicious ? null : await markOrderPaidInDb(ossOrderId);
 
     // Comprou: fecha o carrinho abandonado para não receber o lembrete depois.

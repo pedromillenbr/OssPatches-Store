@@ -22,7 +22,8 @@ import type { Order } from '@/types';
  */
 export async function mirrorOrderToDb(
   order: Order,
-  userId?: string | null
+  userId?: string | null,
+  visitorId?: string | null
 ): Promise<void> {
   const admin = getSupabaseAdmin();
   if (!admin) return;
@@ -66,6 +67,9 @@ export async function mirrorOrderToDb(
       total: order.total,
       items,
       address: order.address,
+      // Código anônimo do navegador, para o funil fechar a conta da última
+      // etapa. Não identifica ninguém: é um número sorteado no aparelho.
+      visitor_id: visitorId || null,
     };
     const cpf = order.customer?.cpf ? formatCPF(order.customer.cpf) : null;
 
@@ -77,8 +81,9 @@ export async function mirrorOrderToDb(
     // A coluna do CPF só existe depois de rodar supabase/orders_cpf.sql. Até
     // lá gravamos o pedido sem ela — perder o CPF no painel é ruim, perder o
     // pedido inteiro é muito pior.
-    if (error && /customer_cpf/.test(error.message)) {
-      ({ error } = await admin.from('orders').upsert(row, options));
+    if (error && /customer_cpf|visitor_id/.test(error.message)) {
+      const { visitor_id: _v, ...semColunasNovas } = row;
+      ({ error } = await admin.from('orders').upsert(semColunasNovas, options));
     }
 
     if (error) {

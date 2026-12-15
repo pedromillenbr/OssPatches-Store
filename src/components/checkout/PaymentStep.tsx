@@ -8,6 +8,7 @@ import { useCouponStore } from '@/store/couponStore';
 import { formatPrice } from '@/services/products';
 import { cartSubtotalUSD, itemUnitPriceUSD } from '@/lib/usdPricing';
 import { trackCheckoutStep, trackSelectPayment, trackPurchase } from '@/lib/analytics';
+import { getVisitorId } from '@/lib/funnel';
 import Button from '@/components/ui/Button';
 import CouponInput from '@/components/cart/CouponInput';
 import DynamicMessage from '@/components/ui/DynamicMessage';
@@ -301,6 +302,7 @@ function PayPalSection({ items, shippingCost, couponCode, discountPercent, total
             trackSelectPayment('paypal');
             const { data } = await axios.post('/api/paypal/create-order', {
               items,
+              visitorId: getVisitorId(),
               shippingCost,
               couponCode,
               countryCode: customer?.countryCode,
@@ -473,6 +475,7 @@ export default function PaymentStep() {
         items,
         customer,
         address,
+        visitorId: getVisitorId(),
         shipping: selectedShipping,
         shippingCost,
         couponCode: appliedCoupon || undefined,
@@ -553,6 +556,9 @@ export default function PaymentStep() {
         items,
         customer,
         address,
+        // Liga o pedido ao visitante, para o funil medir a última etapa na
+        // mesma régua das outras.
+        visitorId: getVisitorId(),
         shipping: selectedShipping,
         payment,
         subtotal: subTotal,
