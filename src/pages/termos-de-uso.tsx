@@ -5,8 +5,6 @@ import LegalPage, { Section } from '@/components/legal/LegalPage';
 import { COMPANY, companyAddressLine } from '@/config/company';
 import { restrictedTeamsText } from '@/config/restrictedTeams';
 
-const UPDATED_AT = '26 de setembro de 2026';
-
 export default function TermosDeUsoPage() {
   const mail = (
     <a href={`mailto:${COMPANY.email}`} className="link">
@@ -23,7 +21,6 @@ export default function TermosDeUsoPage() {
 
       <LegalPage
         title="Termos de Uso"
-        updatedAt={UPDATED_AT}
         intro={
           <p>
             Estes termos valem para quem navega e compra no site da OssPatches. Ao

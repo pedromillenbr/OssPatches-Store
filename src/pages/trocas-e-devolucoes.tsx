@@ -3,8 +3,6 @@ import Layout from '@/components/layout/Layout';
 import LegalPage, { Section, Highlight } from '@/components/legal/LegalPage';
 import { COMPANY } from '@/config/company';
 
-const UPDATED_AT = '15 de dezembro de 2026';
-
 export default function TrocasEDevolucoesPage() {
   const mail = (
     <a href={`mailto:${COMPANY.email}`} className="link">
@@ -21,7 +19,6 @@ export default function TrocasEDevolucoesPage() {
 
       <LegalPage
         title="Trocas e Devoluções"
-        updatedAt={UPDATED_AT}
         intro={
           <p>
             Nossas faixas e patches são feitos um a um, e queremos que a sua chegue

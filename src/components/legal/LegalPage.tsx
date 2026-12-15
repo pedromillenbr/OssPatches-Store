@@ -8,12 +8,10 @@ import type { ReactNode } from 'react';
  */
 export default function LegalPage({
   title,
-  updatedAt,
   intro,
   children,
 }: {
   title: string;
-  updatedAt: string;
   intro: ReactNode;
   children: ReactNode;
 }) {
@@ -23,7 +21,6 @@ export default function LegalPage({
         <h1 className="text-4xl font-extrabold tracking-tight text-brand-black">
           {title}
         </h1>
-        <p className="mt-3 text-brand-gray-500">Última atualização: {updatedAt}</p>
         <div className="mt-4 leading-relaxed text-brand-gray-600">{intro}</div>
       </header>
 

@@ -3,7 +3,6 @@ import Layout from '@/components/layout/Layout';
 import LegalPage, { Section } from '@/components/legal/LegalPage';
 import { COMPANY } from '@/config/company';
 
-const UPDATED_AT = '16 de setembro de 2026';
 const CONTACT_EMAIL = COMPANY.email;
 
 export default function PoliticaDePrivacidadePage() {
@@ -16,7 +15,6 @@ export default function PoliticaDePrivacidadePage() {
 
       <LegalPage
         title="Política de Privacidade"
-        updatedAt={UPDATED_AT}
         intro={
           <p>
             Esta política explica, em linguagem direta, quais dados a OssPatches
