@@ -30,6 +30,9 @@ export default function AdminReviewsPage() {
   const { ready } = useRequireAdmin();
   const [reviews, setReviews] = useState<AdminReview[]>([]);
   const [loading, setLoading] = useState(true);
+  // Rejeitada não some do banco — fica como histórico. Mas no dia a dia o que
+  // importa é o que está esperando resposta, então ela sai da vista.
+  const [showRejected, setShowRejected] = useState(false);
 
   useEffect(() => {
     if (!ready) return;
@@ -55,6 +58,9 @@ export default function AdminReviewsPage() {
     }
   };
 
+  const rejectedCount = reviews.filter((r) => r.status === 'rejected').length;
+  const visible = showRejected ? reviews : reviews.filter((r) => r.status !== 'rejected');
+
   if (!ready) {
     return (
       <Layout>
@@ -78,8 +84,26 @@ export default function AdminReviewsPage() {
         ) : reviews.length === 0 ? (
           <p className="text-brand-gray-500">Nenhuma avaliação ainda.</p>
         ) : (
+          <>
+            {rejectedCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowRejected((v) => !v)}
+                className="mb-4 text-sm font-medium text-brand-gray-500 underline underline-offset-2 hover:text-brand-black"
+              >
+                {showRejected
+                  ? 'Ocultar rejeitadas'
+                  : `Mostrar ${rejectedCount} rejeitada${rejectedCount > 1 ? 's' : ''}`}
+              </button>
+            )}
+
+            {visible.length === 0 ? (
+              <p className="text-brand-gray-500">
+                Nenhuma avaliação para revisar. As rejeitadas estão escondidas.
+              </p>
+            ) : (
           <ul className="space-y-4">
-            {reviews.map((r) => (
+            {visible.map((r) => (
               <li key={r.id} className="rounded-lg border border-brand-gray-200 p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
@@ -138,6 +162,8 @@ export default function AdminReviewsPage() {
               </li>
             ))}
           </ul>
+            )}
+          </>
         )}
       </AdminLayout>
     </Layout>
