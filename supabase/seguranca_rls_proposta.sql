@@ -1,6 +1,7 @@
 -- PROPOSTA da auditoria de 27/11/2026. Conferida contra o banco real em 15/12/2026
 -- (políticas atuais: perfil já não deixa mexer em is_admin; nenhum pedido some
--- com a regra de e-mail confirmado). Ainda NÃO rodada no banco real.
+-- com a regra de e-mail confirmado). RODADA no banco real pelo dono em
+-- 15/12/2026 (SQL Editor) e conferida em pg_policies/pg_trigger.
 -- =============================================================================
 -- Antes de rodar: confira as políticas atuais (consulta no fim do arquivo) e
 -- teste num branch do Banco de Dados. Testado localmente em Postgres (PGlite)
