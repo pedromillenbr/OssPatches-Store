@@ -6,6 +6,12 @@
 -- não existe policy de INSERT para o público: ninguém escreve direto no banco.
 --
 -- O que o site mostra é só o que o dono aprovou.
+--
+-- ATENÇÃO: se a tabela `reviews` já existe de uma versão anterior, o
+-- `create table if not exists` abaixo NÃO a altera — roda sem erro e sem
+-- efeito. Depois deste arquivo, rode supabase/reviews_guest.sql, que ajusta
+-- a tabela existente (entre outras coisas, torna user_id opcional, sem o que
+-- quem compra sem conta nunca consegue avaliar).
 
 create table if not exists public.reviews (
   id           uuid primary key default gen_random_uuid(),
