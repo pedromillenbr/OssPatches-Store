@@ -128,13 +128,21 @@ export default function AdminFunnelPage() {
 
   if (!ready) return null;
 
+  // O vínculo entre pedido e visitante começou a ser guardado em 15/12/2026.
+  // Até os pedidos antigos saírem da janela, quase todos os pagos ficam sem
+  // vínculo — e mostrar "Pagou: 0" faria o painel parecer quebrado quando o
+  // problema é só que a medição é nova.
+  const emTransicao =
+    !!data && data.orders.paidTracked === 0 && data.orders.paidUntracked > 0;
+
   // Linhas do funil: as etapas do site + "Pagou", que vem dos pedidos.
   const rows = data
     ? [
         ...data.steps.map((s) => ({ key: s.step as FunnelStep | 'pago', count: s.visitors })),
         // Na régua do funil entram só os pedidos que vieram de uma visita
-        // medida. Os demais aparecem na nota abaixo do gráfico.
-        { key: 'pago' as const, count: data.orders.paidTracked },
+        // medida. Enquanto não houver nenhum, mostramos o total pago, para a
+        // última linha não ficar zerada sem motivo.
+        { key: 'pago' as const, count: emTransicao ? data.orders.paid : data.orders.paidTracked },
       ]
     : [];
   const top = Math.max(1, ...rows.map((r) => r.count));
@@ -222,7 +230,9 @@ export default function AdminFunnelPage() {
                 </ol>
                 <p className="mt-3 text-xs text-brand-gray-500">
                   Cada pessoa conta uma vez por etapa no período. “Pagou” vem dos pedidos pagos no Banco de Dados.
-                  {data.orders.paidUntracked > 0 &&
+                  {emTransicao &&
+                    ' A medição por visita começou agora: os pedidos pagos acima são o total do período, porque os anteriores não têm vínculo com a visita. Conforme entrarem pedidos novos, esta linha passa a contar só os medidos.'}
+                  {!emTransicao && data.orders.paidUntracked > 0 &&
                     ` ${data.orders.paidUntracked} ${
                       data.orders.paidUntracked === 1
                         ? 'pedido pago não entrou nesta conta'
